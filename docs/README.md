@@ -12,6 +12,8 @@ Every page in `docs/`, by reader. Install and a first config: the [README](../RE
 - [Tray](tray.md): `bar-tray`, plugin actions and session counts in the menu bar or system tray.
 - [Waybar](waybar.md): the tray's state as a waybar module.
 - [Web configurator](web.md): compose a `bar.conf` in the browser with a live preview.
+- [Antigravity CLI](../README.md#antigravity-cli) for setup and configuration.
+- [Codex status line](codex.md) for setup, configuration, and troubleshooting.
 - [Claude Code plugin](claude-plugin.md): guided setup from inside Claude Code.
 - [Feature comparison](comparison.md): bar next to the status lines its benchmark measures.
 

@@ -1,6 +1,6 @@
 # bar
 
-A status line for [Claude Code](https://code.claude.com/docs/en/statusline) and [Codex](docs/codex.md). Extend it with a script: name it `bar-<name>`, put it on `PATH`, and it becomes a placeholder, cached so the line never waits.
+A status line for [Claude Code](https://code.claude.com/docs/en/statusline), [Antigravity CLI](#antigravity-cli), and [Codex](docs/codex.md). Extend it with a script: name it `bar-<name>`, put it on `PATH`, and it becomes a placeholder, cached so the line never waits.
 
 <p align="center">
   <img src="docs/gallery/skin-powerline.svg" alt="bar with the powerline skin and nord palette: model, context, repo and branch, PRs with CI marks, issues, 5-hour and 7-day usage bars, account.">
@@ -89,7 +89,10 @@ Optional: `gh` (GitHub) or `glab` (GitLab) for PRs and issues, `jq` for the refe
 
 ## Use
 
-For Codex, follow the [status line setup guide](docs/codex.md).
+For Codex, register `bar codex` as an MCP server and select **Bar** in the native
+`/statusline` picker. See the [Codex setup guide](docs/codex.md) for the required feature flag.
+
+### Claude Code
 
 ```sh
 bar install --refresh 5       # set bar as the status line in ~/.claude/settings.json (shows the diff, asks first)
@@ -101,6 +104,21 @@ Or by hand, in `~/.claude/settings.json`:
 ```json
 { "statusLine": { "type": "command", "command": "bar render", "refreshInterval": 5 } }
 ```
+
+### Antigravity CLI
+
+Run `bar install --agy` to set Bar as the user status line. The installer shows
+the proposed change and asks before writing to
+`~/.gemini/antigravity-cli/settings.json`. If `AGY_CONFIG_DIR` is set, it writes
+to `settings.json` in that directory instead. Run `bar install --agy --uninstall`
+to restore the status line that Bar replaced or remove Bar's entry.
+
+For a layout specific to Antigravity, save it as `~/.config/bar/agy.conf` or
+`$XDG_CONFIG_HOME/bar/agy.conf`. Bar searches its configuration directories for
+`agy.conf` first, then falls back to `bar.conf`. Set `BAR_CONFIG` to an absolute
+path to use an explicit config file.
+
+### Preview and configure
 
 If the line stays empty, use the absolute path to `bar` (on Windows with forward slashes).
 
