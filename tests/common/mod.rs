@@ -75,7 +75,10 @@ pub fn isolation(root: &Path) -> (Vec<(&'static str, OsString)>, PathBuf) {
         ("XDG_CACHE_HOME", root.join("xdg-cache").into()),
         ("XDG_DATA_HOME", root.join("xdg-data").into()),
         ("CLAUDE_CONFIG_DIR", root.join("claude").into()),
+        ("AGY_CONFIG_DIR", root.join("agy").into()),
+        ("BAR_CONFIG", OsString::new()),
         ("ANTHROPIC_API_KEY", OsString::new()),
+        ("GEMINI_API_KEY", OsString::new()),
         ("GIT_CONFIG_GLOBAL", NULL_DEVICE.into()),
         ("GIT_CONFIG_NOSYSTEM", "1".into()),
         // the colour depth reads these; empty counts as unset

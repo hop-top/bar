@@ -62,8 +62,11 @@ enum SubCmd {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Set bar as Claude Code's status line in its settings.json (shows the diff, asks first).
+    /// Set bar as the host CLI's status line in its settings.json (shows the diff, asks first).
     Install {
+        /// Edit Antigravity CLI's settings.json instead of Claude Code's.
+        #[arg(long, conflicts_with_all = ["project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
+        agy: bool,
         /// Edit .claude/settings.json in the current directory instead of your user settings.
         #[arg(long, conflicts_with = "local")]
         project: bool,

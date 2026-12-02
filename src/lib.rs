@@ -18,6 +18,7 @@ pub mod expr;
 pub mod format;
 pub mod gitfs;
 pub mod gradient;
+pub mod harness;
 pub mod history;
 pub mod icons;
 pub mod install;

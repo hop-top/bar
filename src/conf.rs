@@ -12,8 +12,9 @@ pub mod project;
 mod set;
 mod tray;
 pub use load::{
-    find_path, find_path_default, load, load_from, load_layered, palette_dir, palette_dir_default,
-    search_paths,
+    find_path, find_path_default, find_path_for, load, load_for, load_from, load_layered,
+    load_layered_for, palette_dir, palette_dir_default, palette_dir_for, search_paths,
+    search_paths_for,
 };
 pub use project::ProjectMode;
 use set::{apply_palette, apply_price, apply_set};

@@ -1,11 +1,38 @@
-//! Parse the statusLine JSON Claude Code sends on stdin.
+//! Parse statusLine JSON into the canonical [`Session`]. Fields common to
+//! all host CLIs are parsed here; host-specific fields are enriched by the
+//! detected [`crate::harness::Harness`] adapter.
 
+use crate::harness::{self, num_at, str_at, Harness, HarnessId};
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Window {
     pub used_percentage: f64,
     pub resets_at: i64,
+}
+
+/// Canonical rate-limit / quota window produced by a harness adapter.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct UsageWindow {
+    /// `"5h"` (short window, <= 24h) or `"7d"` (long/weekly window, > 24h).
+    pub key: &'static str,
+    pub used_percentage: f64,
+    pub resets_at: Option<i64>,
+    pub reset_in_seconds: Option<i64>,
+    pub period: i64,
+}
+
+impl UsageWindow {
+    /// Resolves `resets_at` against `now` when only `reset_in_seconds` was sent.
+    pub fn resolve(&self, now: i64) -> Option<Window> {
+        let resets_at = self
+            .resets_at
+            .or_else(|| self.reset_in_seconds.map(|s| now + s))?;
+        Some(Window {
+            used_percentage: self.used_percentage,
+            resets_at,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -52,16 +79,28 @@ pub struct PromptCache {
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Session {
+    /// Which host CLI adapter produced this session.
+    pub harness: HarnessId,
     pub cwd: String,
-    /// `workspace.project_dir`: where Claude Code was launched.
+    /// `workspace.project_dir`: where the CLI was launched.
     pub project_dir: String,
     pub model: String,
     pub model_id: String,
     pub effort: String,
     pub session_id: String,
-    /// `session_name`: the custom name or the generated title.
+    /// Custom session name or generated title.
     pub name: String,
     pub transcript_path: String,
+    /// Signed-in account email when supplied in the payload.
+    pub email: String,
+    /// Live terminal width when supplied in the payload.
+    pub terminal_width: Option<usize>,
+    /// Sandbox state when supplied in the payload.
+    pub sandbox_enabled: Option<bool>,
+    /// Running subagent roles/names when supplied in the payload.
+    pub running_agents: Vec<String>,
+    /// Normalized quota windows when supplied by an adapter.
+    pub usage_windows: Vec<UsageWindow>,
     pub context_used: Option<f64>,
     /// `context_window.context_window_size`; positive or `None`.
     pub context_size: Option<u64>,
@@ -72,7 +111,7 @@ pub struct Session {
     pub five_hour: Option<Window>,
     pub seven_day: Option<Window>,
     pub spend_limit: Option<SpendLimit>,
-    /// `cost.total_cost_usd`; finite and non-negative or `None`.
+    /// Session cost in USD; finite and non-negative or `None`.
     pub cost_usd: Option<f64>,
     /// `cost.total_duration_ms`; finite and non-negative or `None`.
     pub duration_ms: Option<f64>,
@@ -93,39 +132,10 @@ pub struct Session {
     pub task: Option<crate::subagent::Task>,
 }
 
-fn str_at(v: &Value, path: &[&str]) -> Option<String> {
-    path.iter()
-        .try_fold(v, |v, k| v.get(k))?
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-}
-
-fn window(v: &Value, key: &str) -> Option<Window> {
-    let w = v.get("rate_limits")?.get(key)?;
-    Some(Window {
-        used_percentage: w.get("used_percentage")?.as_f64()?,
-        resets_at: w.get("resets_at")?.as_i64()?,
-    })
-}
-
-fn spend_limit(v: &Value) -> Option<SpendLimit> {
-    let l = v.get("rate_limits")?.get("spend_limit")?;
-    Some(SpendLimit {
-        period: l.get("period").and_then(Value::as_str).map(str::to_owned),
-        resets_at: l.get("resets_at")?.as_i64()?,
-        used_percentage: num_at(l, &["used_percentage"]),
-        used_usd: num_at(l, &["used_usd"]),
-        limit_usd: num_at(l, &["limit_usd"]),
-    })
-}
-
-/// A finite, non-negative number at `path`.
-fn num_at(v: &Value, path: &[&str]) -> Option<f64> {
-    path.iter()
-        .try_fold(v, |v, k| v.get(k))?
-        .as_f64()
-        .filter(|n| n.is_finite() && *n >= 0.0)
+impl Session {
+    pub fn adapter(&self) -> &'static dyn Harness {
+        harness::get(self.harness)
+    }
 }
 
 fn current_usage(v: &Value) -> Option<CtxUsage> {
@@ -139,59 +149,33 @@ fn current_usage(v: &Value) -> Option<CtxUsage> {
     })
 }
 
-/// A cause name as shown: `a-z 0-9 _`, at most 40 bytes.
-fn cause_name(s: &str) -> Option<String> {
-    let ok = !s.is_empty()
-        && s.len() <= 40
-        && s.bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
-    ok.then(|| s.to_string())
-}
-
-/// `"5m"`, `"1h"`, `"30s"` to seconds.
-fn ttl_secs(s: &str) -> Option<i64> {
-    let (n, unit) = s.split_at(s.len().checked_sub(1)?);
-    let n: i64 = n.parse().ok().filter(|n| *n > 0)?;
-    n.checked_mul(match unit {
-        "s" => 1,
-        "m" => 60,
-        "h" => 3600,
-        _ => return None,
-    })
-}
-
-fn prompt_cache(v: &Value) -> Option<PromptCache> {
-    let p = v.get("prompt_cache").filter(|p| p.is_object())?;
-    let n = |k: &str| num_at(p, &[k]).map(|n| n as u64);
-    Some(PromptCache {
-        warm: p.get("warm").and_then(Value::as_bool),
-        ttl: p.get("ttl").and_then(Value::as_str).and_then(ttl_secs),
-        expires_at: p.get("expires_at").and_then(Value::as_i64),
-        misses: n("misses"),
-        miss_causes: p.get("miss_causes").and_then(Value::as_object).map(|m| {
-            m.iter()
-                .filter_map(|(k, c)| Some((cause_name(k)?, c.as_u64()?)))
-                .collect()
-        }),
-        last_miss: p
-            .get("last_miss_cause")
-            .and_then(|c| c.get("causes"))
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(|c| cause_name(c.as_str()?)).collect())
+/// Parses fields shared across all host CLIs.
+fn parse_common(v: &Value) -> Session {
+    Session {
+        project_dir: str_at(v, &["workspace", "project_dir"]).unwrap_or_default(),
+        cwd: str_at(v, &["workspace", "current_dir"])
+            .or_else(|| str_at(v, &["cwd"]))
             .unwrap_or_default(),
-        recache_if_cold: n("recache_tokens_if_cold"),
-    })
-}
-
-fn count_at(v: &Value, path: &[&str]) -> u64 {
-    num_at(v, path).map_or(0, |n| n as u64)
-}
-
-fn bool_at(v: &Value, path: &[&str]) -> bool {
-    path.iter()
-        .try_fold(v, |v, k| v.get(k))
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
+        model: str_at(v, &["model", "display_name"])
+            .or_else(|| str_at(v, &["model", "id"]))
+            .unwrap_or_default(),
+        model_id: str_at(v, &["model", "id"]).unwrap_or_default(),
+        session_id: str_at(v, &["session_id"]).unwrap_or_default(),
+        transcript_path: str_at(v, &["transcript_path"]).unwrap_or_default(),
+        context_used: v
+            .get("context_window")
+            .and_then(|c| c.get("used_percentage"))
+            .and_then(Value::as_f64),
+        context_size: num_at(v, &["context_window", "context_window_size"])
+            .filter(|n| *n >= 1.0)
+            .map(|n| n as u64),
+        context_tokens: num_at(v, &["context_window", "total_input_tokens"]).map(|n| n as u64),
+        context_usage: current_usage(v),
+        version: str_at(v, &["version"]).unwrap_or_default(),
+        vim_mode: str_at(v, &["vim", "mode"]).unwrap_or_default(),
+        agent: str_at(v, &["agent", "name"]).unwrap_or_default(),
+        ..Session::default()
+    }
 }
 
 /// Lenient: any malformed input yields defaults; unknown fields ignored.
@@ -199,43 +183,9 @@ pub fn parse(input: &str) -> Session {
     let Ok(v) = serde_json::from_str::<Value>(input) else {
         return Session::default();
     };
-    Session {
-        project_dir: str_at(&v, &["workspace", "project_dir"]).unwrap_or_default(),
-        cwd: str_at(&v, &["workspace", "current_dir"])
-            .or_else(|| str_at(&v, &["cwd"]))
-            .unwrap_or_default(),
-        model: str_at(&v, &["model", "display_name"])
-            .or_else(|| str_at(&v, &["model", "id"]))
-            .unwrap_or_default(),
-        model_id: str_at(&v, &["model", "id"]).unwrap_or_default(),
-        effort: str_at(&v, &["effort", "level"]).unwrap_or_default(),
-        session_id: str_at(&v, &["session_id"]).unwrap_or_default(),
-        name: str_at(&v, &["session_name"]).unwrap_or_default(),
-        transcript_path: str_at(&v, &["transcript_path"]).unwrap_or_default(),
-        context_used: v
-            .get("context_window")
-            .and_then(|c| c.get("used_percentage"))
-            .and_then(Value::as_f64),
-        context_size: num_at(&v, &["context_window", "context_window_size"])
-            .filter(|n| *n >= 1.0)
-            .map(|n| n as u64),
-        context_tokens: num_at(&v, &["context_window", "total_input_tokens"]).map(|n| n as u64),
-        context_usage: current_usage(&v),
-        five_hour: window(&v, "five_hour"),
-        seven_day: window(&v, "seven_day"),
-        spend_limit: spend_limit(&v),
-        cost_usd: num_at(&v, &["cost", "total_cost_usd"]),
-        duration_ms: num_at(&v, &["cost", "total_duration_ms"]),
-        api_duration_ms: num_at(&v, &["cost", "total_api_duration_ms"]),
-        lines_added: count_at(&v, &["cost", "total_lines_added"]),
-        lines_removed: count_at(&v, &["cost", "total_lines_removed"]),
-        version: str_at(&v, &["version"]).unwrap_or_default(),
-        output_style: str_at(&v, &["output_style", "name"]).unwrap_or_default(),
-        vim_mode: str_at(&v, &["vim", "mode"]).unwrap_or_default(),
-        agent: str_at(&v, &["agent", "name"]).unwrap_or_default(),
-        thinking: bool_at(&v, &["thinking", "enabled"]),
-        fast_mode: bool_at(&v, &["fast_mode"]),
-        prompt_cache: prompt_cache(&v),
-        task: None,
-    }
+    let h = harness::detect(&v);
+    let mut s = parse_common(&v);
+    s.harness = h.id();
+    h.enrich(&v, &mut s);
+    s
 }

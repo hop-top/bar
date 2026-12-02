@@ -35,9 +35,9 @@ pub fn render_with(ctx: &Ctx, opts: &Options, state: &Path) -> Option<String> {
     render_labeled_with(ctx, opts, state, true)
 }
 
-/// `label` false leaves out the `agents` label (an icon takes its place).
-pub fn render_labeled_with(ctx: &Ctx, opts: &Options, state: &Path, label: bool) -> Option<String> {
-    let dir = hook::agents_dir(state, &ctx.session.session_id).filter(|d| hook::is_real_dir(d))?;
+/// Running subagents from `bar click hook` files in `state`.
+pub(crate) fn hook_kinds(state: &Path, session_id: &str, now: i64) -> Option<Vec<String>> {
+    let dir = hook::agents_dir(state, session_id).filter(|d| hook::is_real_dir(d))?;
     let mut kinds: Vec<String> = Vec::new();
     // Invalid, stale and temp entries are skipped before the cap, so junk
     // cannot hide live agents; the scan itself is bounded.
@@ -55,11 +55,20 @@ pub fn render_labeled_with(ctx: &Ctx, opts: &Options, state: &Path, label: bool)
             .ok()
             .and_then(|m| m.duration_since(SystemTime::UNIX_EPOCH).ok())
             .map_or(0, |d| d.as_secs() as i64);
-        if !meta.is_file() || ctx.now - mtime >= STALE_SECS {
+        if !meta.is_file() || now - mtime >= STALE_SECS {
             continue;
         }
         kinds.push(read_kind(&e.path()));
     }
+    Some(kinds)
+}
+
+/// `label` false leaves out the `agents` label (an icon takes its place).
+pub fn render_labeled_with(ctx: &Ctx, opts: &Options, state: &Path, label: bool) -> Option<String> {
+    let mut kinds = ctx
+        .session
+        .adapter()
+        .running_agents(ctx.session, state, ctx.now)?;
     if kinds.is_empty() {
         return None;
     }

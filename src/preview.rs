@@ -105,6 +105,7 @@ fn session(state: &str, now: i64) -> Session {
         thinking: true,
         fast_mode: true,
         task: None,
+        ..Session::default()
     }
 }
 

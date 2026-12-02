@@ -2,7 +2,6 @@ use super::{Ctx, Placeholder};
 use crate::click::{self, Term};
 use crate::options::Options;
 use crate::style::{dim, sanitize};
-use serde_json::Value;
 use std::path::Path;
 
 pub struct Model;
@@ -28,22 +27,6 @@ pub fn model_with(
     Some(click::with_cmd_link(body, "model", sid, opts, state, term))
 }
 
-/// `modelSettings[<model id>].effortLevel`, then global `effortLevel`.
-fn settings_effort(model_id: &str) -> Option<String> {
-    let v = crate::settings::user()?;
-    let level = |v: Option<&Value>| {
-        v.and_then(|l| l.as_str())
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-    };
-    level(
-        v.get("modelSettings")
-            .and_then(|m| m.get(model_id))
-            .and_then(|m| m.get("effortLevel")),
-    )
-    .or_else(|| level(v.get("effortLevel")))
-}
-
 impl Placeholder for Effort {
     fn render(&self, ctx: &Ctx, opts: &Options) -> Option<String> {
         effort_with(ctx, opts, &click::state_dir(), || Term::current().clone())
@@ -56,10 +39,8 @@ pub fn effort_with(
     state: &Path,
     term: impl FnOnce() -> Term,
 ) -> Option<String> {
-    // a subagent row shows only the effort Claude Code sent for it
     let level = if ctx.session.effort.is_empty() {
-        ctx.session.task.is_none().then_some(())?;
-        settings_effort(&ctx.session.model_id)?
+        ctx.session.adapter().fallback_effort(ctx.session)?
     } else {
         ctx.session.effort.clone()
     };

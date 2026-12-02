@@ -6,6 +6,7 @@ use serde_json::json;
 use crate::{cli_out, dry_run};
 
 pub fn run(m: &ArgMatches) {
+    use hop_bar::harness::{self, HarnessId};
     use hop_bar::install::{self, Error, Scope};
     cli_out::check_format(m, "install");
     let scope = if m.get_flag("project") {
@@ -16,8 +17,17 @@ pub fn run(m: &ArgMatches) {
         Scope::User
     };
     let cwd = std::env::current_dir().unwrap_or_default();
-    let settings = install::settings_path(scope, click::claude_dir(), &cwd)
-        .unwrap_or_else(|e| cli_out::fail(m, "install", CliError::usage(e)));
+    let settings = if m.get_flag("agy") {
+        harness::get(HarnessId::Antigravity)
+            .user_settings_path()
+            .ok_or_else(|| {
+                "HOME must be an absolute path (or AGY_CONFIG_DIR, when set, must be absolute)"
+                    .to_string()
+            })
+    } else {
+        install::settings_path(scope, click::claude_dir(), &cwd)
+    }
+    .unwrap_or_else(|e| cli_out::fail(m, "install", CliError::usage(e)));
     let env = install::Env {
         bar: install::bar_for(
             scope,
