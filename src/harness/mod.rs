@@ -4,6 +4,7 @@
 
 pub mod agy;
 pub mod claude;
+pub mod codex;
 
 use crate::session::Session;
 use serde_json::Value;
@@ -15,6 +16,7 @@ pub enum HarnessId {
     #[default]
     Claude,
     Antigravity,
+    Codex,
 }
 
 /// Host CLI adapter: parses host-specific JSON fields onto a shared
@@ -63,7 +65,7 @@ pub trait Harness: Sync {
 }
 
 /// Registered non-default adapters checked in order by [`detect`].
-const ADAPTERS: &[&dyn Harness] = &[&agy::AGY];
+const ADAPTERS: &[&dyn Harness] = &[&agy::AGY, &codex::CODEX];
 
 /// Picks the adapter matching `v`, defaulting to Claude Code.
 pub fn detect(v: &Value) -> &'static dyn Harness {
@@ -77,6 +79,7 @@ pub fn detect(v: &Value) -> &'static dyn Harness {
 /// Returns the adapter for `id`.
 pub fn get(id: HarnessId) -> &'static dyn Harness {
     match id {
+        HarnessId::Codex => &codex::CODEX,
         HarnessId::Claude => &claude::CLAUDE,
         HarnessId::Antigravity => &agy::AGY,
     }
