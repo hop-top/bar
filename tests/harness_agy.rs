@@ -142,8 +142,8 @@ fn agy_quota_period_inference_covers_daily_and_fallback_buckets() {
     );
 }
 
-fn render_agy_with_planted_claude_files() -> String {
-    let root = common::tmp::Dir::new("bar-agy-render");
+fn render_agy_with_planted_claude_files(dir_name: &str) -> String {
+    let root = common::tmp::Dir::new(dir_name);
     let (iso, cwd) = common::isolation(&root);
     // Plant Claude settings & account that must NOT leak into agy
     std::fs::create_dir_all(root.join("claude")).unwrap();
@@ -186,7 +186,7 @@ fn render_agy_with_planted_claude_files() -> String {
 
 #[test]
 fn agy_renders_placeholders_and_uses_terminal_width() {
-    let text = render_agy_with_planted_claude_files();
+    let text = render_agy_with_planted_claude_files("bar-agy-render-placeholders");
     for want in [
         "Gemini 4 Neon (High)",
         "ctx 14%",
@@ -210,7 +210,7 @@ fn agy_renders_placeholders_and_uses_terminal_width() {
 
 #[test]
 fn agy_ignores_claude_settings_and_bar_conf() {
-    let text = render_agy_with_planted_claude_files();
+    let text = render_agy_with_planted_claude_files("bar-agy-render-isolation");
     for forbidden in [
         "CLAUDE-ONLY",
         "[xhigh]",
