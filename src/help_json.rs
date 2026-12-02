@@ -17,6 +17,7 @@ pub const SCHEMA_VERSION: &str = "1.0";
 
 /// Side effect and idempotency of every command, by path below `bar`.
 pub const CONTRACTS: &[(&str, &str, &str)] = &[
+    ("codex", "read", "yes"),
     ("render", "read", "yes"),
     ("subagent", "read", "yes"),
     ("check", "read", "yes"),
