@@ -1,6 +1,6 @@
 # bar
 
-A status line for [Claude Code](https://code.claude.com/docs/en/statusline), [Antigravity CLI](#antigravity-cli), and [Codex](docs/codex.md). Extend it with a script: name it `bar-<name>`, put it on `PATH`, and it becomes a placeholder, cached so the line never waits.
+A status line for [Claude Code](https://code.claude.com/docs/en/statusline), [Antigravity CLI](docs/antigravity.md), and [Codex](docs/codex.md). Extend it with a script: name it `bar-<name>`, put it on `PATH`, and it becomes a placeholder, cached so the line never waits.
 
 <p align="center">
   <img src="docs/gallery/skin-powerline.svg" alt="bar with the powerline skin and nord palette: model, context, repo and branch, PRs with CI marks, issues, 5-hour and 7-day usage bars, account.">
@@ -83,7 +83,7 @@ xattr -d com.apple.quarantine bar bar-cliproxyapi bar-routellm bar-tray
 
 Homebrew, npm and `curl` downloads are not quarantined. On Windows, SmartScreen may stop the first run of `bar.exe` or `bar-tray.exe`: **More info**, then **Run anyway**.
 
-Guided setup inside Claude Code: `/plugin marketplace add hop-top/bar`, then `/plugin install bar@hop-top` and `/bar` ([docs](docs/claude-plugin.md)).
+Guided setup inside Claude Code: `/plugin marketplace add hop-top/bar`, then `/plugin install bar@hop-top` and `/bar` ([docs](docs/claude.md)).
 
 Optional: `gh` (GitHub) or `glab` (GitLab) for PRs and issues, `jq` for the reference plugins.
 
@@ -107,16 +107,7 @@ Or by hand, in `~/.claude/settings.json`:
 
 ### Antigravity CLI
 
-Run `bar install --agy` to set Bar as the user status line. The installer shows
-the proposed change and asks before writing to
-`~/.gemini/antigravity-cli/settings.json`. If `AGY_CONFIG_DIR` is set, it writes
-to `settings.json` in that directory instead. Run `bar install --agy --uninstall`
-to restore the status line that Bar replaced or remove Bar's entry.
-
-For a layout specific to Antigravity, save it as `~/.config/bar/agy.conf` or
-`$XDG_CONFIG_HOME/bar/agy.conf`. Bar searches its configuration directories for
-`agy.conf` first, then falls back to `bar.conf`. Set `BAR_CONFIG` to an absolute
-path to use an explicit config file.
+Run `bar install --agy` to enable the status line. See the [Antigravity CLI guide](docs/antigravity.md) for configuration and uninstall.
 
 ### Preview and configure
 
