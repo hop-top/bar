@@ -1,5 +1,7 @@
+#[cfg(unix)]
 mod common;
 
+#[cfg(unix)]
 use assert_cmd::Command;
 use hop_bar::{
     harness::{codex::STATE, HarnessId},
