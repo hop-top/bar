@@ -1,6 +1,6 @@
 # bar
 
-A status line for [Claude Code](https://code.claude.com/docs/en/statusline), [Antigravity CLI](docs/antigravity.md), and [Codex](docs/codex.md). Extend it with a script: name it `bar-<name>`, put it on `PATH`, and it becomes a placeholder, cached so the line never waits.
+A status line for [Claude Code](https://code.claude.com/docs/en/statusline), [Antigravity CLI](docs/antigravity.md), [Codex](docs/codex.md), and [OpenCode](docs/opencode.md). Extend it with a script: name it `bar-<name>`, put it on `PATH`, and it becomes a placeholder, cached so the line never waits.
 
 <p align="center">
   <img src="docs/gallery/skin-powerline.svg" alt="bar with the powerline skin and nord palette: model, context, repo and branch, PRs with CI marks, issues, 5-hour and 7-day usage bars, account.">
@@ -108,6 +108,10 @@ Or by hand, in `~/.claude/settings.json`:
 ### Antigravity CLI
 
 Run `bar install --agy` to enable the status line. See the [Antigravity CLI guide](docs/antigravity.md) for configuration and uninstall.
+
+### OpenCode
+
+Run `bar install --opencode` to install the OpenCode v2 TUI plugin bridge and register it in `~/.config/opencode/cli.json`. See the [OpenCode guide](docs/opencode.md) for configuration, slot options, and uninstall.
 
 ### Preview and configure
 

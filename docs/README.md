@@ -19,6 +19,7 @@ Every page in `docs/`, by reader. Install and a first config: the [README](../RE
 - [Antigravity CLI](antigravity.md)
 - [Claude Code](claude.md)
 - [Codex](codex.md)
+- [OpenCode](opencode.md)
 
 ## Writing plugins
 
