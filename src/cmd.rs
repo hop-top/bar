@@ -2,6 +2,7 @@
 
 pub mod check;
 pub mod click;
+pub mod codex;
 pub mod external;
 pub mod init;
 pub mod install;
