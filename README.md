@@ -1,6 +1,6 @@
 # bar
 
-A status line for [Claude Code](https://code.claude.com/docs/en/statusline) that any script can extend: name it `bar-<name>`, put it on `PATH`, and it becomes a placeholder, cached so the line never waits.
+A status line for [Claude Code](https://code.claude.com/docs/en/statusline) and [Codex](docs/codex.md). Extend it with a script: name it `bar-<name>`, put it on `PATH`, and it becomes a placeholder, cached so the line never waits.
 
 <p align="center">
   <img src="docs/gallery/skin-powerline.svg" alt="bar with the powerline skin and nord palette: model, context, repo and branch, PRs with CI marks, issues, 5-hour and 7-day usage bars, account.">
@@ -88,6 +88,8 @@ Guided setup inside Claude Code: `/plugin marketplace add hop-top/bar`, then `/p
 Optional: `gh` (GitHub) or `glab` (GitLab) for PRs and issues, `jq` for the reference plugins.
 
 ## Use
+
+For Codex, follow the [status line setup guide](docs/codex.md).
 
 ```sh
 bar install --refresh 5       # set bar as the status line in ~/.claude/settings.json (shows the diff, asks first)
