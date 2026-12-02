@@ -64,11 +64,14 @@ enum SubCmd {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Set bar as the host CLI's status line in its settings.json (shows the diff, asks first).
+    /// Set bar as the host CLI's status line (shows the diff, asks first).
     Install {
         /// Edit Antigravity CLI's settings.json instead of Claude Code's.
-        #[arg(long, conflicts_with_all = ["project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
+        #[arg(long, conflicts_with_all = ["opencode", "project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
         agy: bool,
+        /// Install the OpenCode v2 TUI plugin and register it in cli.json.
+        #[arg(long, conflicts_with_all = ["agy", "project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
+        opencode: bool,
         /// Edit .claude/settings.json in the current directory instead of your user settings.
         #[arg(long, conflicts_with = "local")]
         project: bool,

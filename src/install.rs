@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
+pub mod opencode;
 mod plan;
 mod preview;
 use plan::{plan_install, plan_uninstall, Record};

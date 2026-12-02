@@ -89,8 +89,12 @@ pub fn emit(m: &ArgMatches, cmd: &str, changes: Vec<Value>, extra: Value, pre: &
 /// `bar install --dry-run`: the settings change and the diff; refusals
 /// as without `--dry-run`, and no consent asked.
 pub fn install(m: &ArgMatches, env: &hop_bar::install::Env, o: &hop_bar::install::Opts) {
-    let p = hop_bar::install::preview(env, o)
-        .unwrap_or_else(|e| cli_out::fail(m, "install", CliError::generic(e)));
+    let p = if m.get_flag("opencode") {
+        hop_bar::install::opencode::preview(env, o.uninstall)
+    } else {
+        hop_bar::install::preview(env, o)
+    }
+    .unwrap_or_else(|e| cli_out::fail(m, "install", CliError::generic(e)));
     let changes = p
         .changes
         .iter()
