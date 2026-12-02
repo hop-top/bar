@@ -27,7 +27,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum SubCmd {
-    /// Serve the Codex MCP status line over stdio.
+    /// Serve the Codex MCP status line over stdio (registered by `bar install --codex`).
+    #[command(hide = true)]
     Codex,
     /// Print the status line.
     Render,
@@ -67,10 +68,13 @@ enum SubCmd {
     /// Set bar as the host CLI's status line (shows the diff, asks first).
     Install {
         /// Edit Antigravity CLI's settings.json instead of Claude Code's.
-        #[arg(long, conflicts_with_all = ["opencode", "project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
+        #[arg(long, conflicts_with_all = ["codex", "opencode", "project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
         agy: bool,
+        /// Enable bar as Codex's status line provider in ~/.codex/config.toml.
+        #[arg(long, conflicts_with_all = ["agy", "opencode", "project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
+        codex: bool,
         /// Install the OpenCode v2 TUI plugin and register it in cli.json.
-        #[arg(long, conflicts_with_all = ["agy", "project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
+        #[arg(long, conflicts_with_all = ["agy", "codex", "project", "local", "refresh", "hooks", "subagent", "subagent_only"])]
         opencode: bool,
         /// Edit .claude/settings.json in the current directory instead of your user settings.
         #[arg(long, conflicts_with = "local")]

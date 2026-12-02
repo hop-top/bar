@@ -5,16 +5,19 @@ The setup below was verified with Codex CLI 0.172.0.
 
 ## Set up the provider
 
-1. On the machine running the Codex app server, enable the feature and register bar as a stdio MCP
-   server. Replace `/absolute/path/to/bar` with the executable path on that machine.
+Run `bar install --codex` on the machine running the Codex app server:
 
-   ```sh
-   codex features enable tui_extensions_statusline
-   codex mcp add bar -- /absolute/path/to/bar codex
-   ```
+```sh
+bar install --codex
+```
 
-2. Restart Codex and open a new conversation. Run `/statusline`, open **Choose a status line
-   provider**, and select **Bar**. Codex saves the selection.
+The installer shows the diff and asks before writing to `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`):
+
+- enables `tui_extensions_statusline = true` under `[features]`
+- registers `[mcp_servers.bar]` running `<bar> codex`
+- selects `status_line_provider = { server = "bar", tool = "statusline" }` under `[tui]`
+
+Restart Codex to load the status line. You can also switch providers any time in `/statusline` -> **Choose a status line provider**.
 
 ## Configure the footer
 
@@ -56,12 +59,8 @@ See [configuration](config.md) for layout syntax and placeholders.
 
 ## Uninstall
 
-In `/statusline`, choose **Choose a status line provider**, then **Default status line**.
-Remove the registration on the app-server host:
-
 ```sh
-codex mcp remove bar
+bar install --codex --uninstall
 ```
 
-If you enabled the experimental feature solely for bar, you can also run
-`codex features disable tui_extensions_statusline`.
+This removes `[mcp_servers.bar]` and bar's `status_line_provider` entry from `~/.codex/config.toml` (leaving unrelated settings and comments intact). If you enabled `tui_extensions_statusline` solely for bar, you can also run `codex features disable tui_extensions_statusline`.

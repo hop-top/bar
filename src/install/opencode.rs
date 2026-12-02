@@ -207,31 +207,6 @@ pub fn preview(env: &Env, uninstall: bool) -> Result<Preview, String> {
     })
 }
 
-fn confirm(
-    path: &Path,
-    yes: bool,
-    tty: bool,
-    input: &mut dyn BufRead,
-    out: &mut dyn Write,
-) -> Result<(), Error> {
-    if yes {
-        return Ok(());
-    }
-    if !tty {
-        return Err(Error::NeedsConfirm);
-    }
-    let io = |e: std::io::Error| Error::Failed(e.to_string());
-    write!(out, "write {}? [y/N] ", path.display()).map_err(io)?;
-    out.flush().map_err(io)?;
-    let mut answer = String::new();
-    input.read_line(&mut answer).map_err(io)?;
-    if matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
-        Ok(())
-    } else {
-        Err(Error::Declined)
-    }
-}
-
 fn apply_plugin(plan: &Plan, out: &mut dyn Write) -> Result<(), Error> {
     let io = |e: std::io::Error| Error::Failed(e.to_string());
     match &plan.plugin_action {
@@ -283,7 +258,7 @@ pub fn run_outcome(
         writeln!(out, "{note}").map_err(io)?;
     }
     write!(out, "{}", plan.diff()).map_err(io)?;
-    confirm(&plan.path, yes, tty, input, out)?;
+    super::confirm(&plan.path, yes, tty, input, out)?;
     let backup = if plan.cli_changed() {
         crate::rewrite::unchanged(&plan.path, plan.text.as_deref())
             .map_err(|e| Error::Failed(format!("{e}; run bar install --opencode again")))?;

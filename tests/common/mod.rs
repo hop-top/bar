@@ -76,6 +76,7 @@ pub fn isolation(root: &Path) -> (Vec<(&'static str, OsString)>, PathBuf) {
         ("XDG_DATA_HOME", root.join("xdg-data").into()),
         ("CLAUDE_CONFIG_DIR", root.join("claude").into()),
         ("AGY_CONFIG_DIR", root.join("agy").into()),
+        ("CODEX_HOME", root.join("codex").into()),
         ("OPENCODE_CONFIG_DIR", root.join("opencode").into()),
         ("BAR_CONFIG", OsString::new()),
         ("ANTHROPIC_API_KEY", OsString::new()),

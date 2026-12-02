@@ -17,12 +17,20 @@ pub fn run(m: &ArgMatches) {
         Scope::User
     };
     let cwd = std::env::current_dir().unwrap_or_default();
+    let is_codex = m.get_flag("codex");
     let is_opencode = m.get_flag("opencode");
     let settings = if m.get_flag("agy") {
         harness::get(HarnessId::Antigravity)
             .user_settings_path()
             .ok_or_else(|| {
                 "HOME must be an absolute path (or AGY_CONFIG_DIR, when set, must be absolute)"
+                    .to_string()
+            })
+    } else if is_codex {
+        harness::get(HarnessId::Codex)
+            .user_settings_path()
+            .ok_or_else(|| {
+                "HOME must be an absolute path (or CODEX_HOME, when set, must be absolute)"
                     .to_string()
             })
     } else if is_opencode {
@@ -59,7 +67,16 @@ pub fn run(m: &ArgMatches) {
         return dry_run::install(m, &env, &opts);
     }
     let tty = std::io::IsTerminal::is_terminal(&std::io::stdin());
-    let r = if is_opencode {
+    let r = if is_codex {
+        install::codex::run_outcome(
+            &env,
+            opts.uninstall,
+            opts.yes,
+            tty,
+            &mut std::io::stdin().lock(),
+            &mut cli_out::human(m),
+        )
+    } else if is_opencode {
         install::opencode::run_outcome(
             &env,
             opts.uninstall,

@@ -89,9 +89,6 @@ Optional: `gh` (GitHub) or `glab` (GitLab) for PRs and issues, `jq` for the refe
 
 ## Use
 
-For Codex, register `bar codex` as an MCP server and select **Bar** in the native
-`/statusline` picker. See the [Codex setup guide](docs/codex.md) for the required feature flag.
-
 ### Claude Code
 
 ```sh
@@ -108,6 +105,10 @@ Or by hand, in `~/.claude/settings.json`:
 ### Antigravity CLI
 
 Run `bar install --agy` to enable the status line. See the [Antigravity CLI guide](docs/antigravity.md) for configuration and uninstall.
+
+### Codex
+
+Run `bar install --codex` to enable the status line provider in `~/.codex/config.toml`. See the [Codex guide](docs/codex.md) for configuration and uninstall.
 
 ### OpenCode
 

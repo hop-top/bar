@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
+pub mod codex;
 pub mod opencode;
 mod plan;
 mod preview;
@@ -173,6 +174,32 @@ pub fn record_path(state_dir: &Path, settings: &Path) -> PathBuf {
     state_dir
         .join("install")
         .join(format!("{}.json", crate::cache::hash_hex(&key)))
+}
+
+/// Asks before writing `path` unless `yes` is set; refuses without a terminal.
+pub(crate) fn confirm(
+    path: &Path,
+    yes: bool,
+    tty: bool,
+    input: &mut dyn BufRead,
+    out: &mut dyn Write,
+) -> Result<(), Error> {
+    if yes {
+        return Ok(());
+    }
+    if !tty {
+        return Err(Error::NeedsConfirm);
+    }
+    let io = |e: std::io::Error| Error::Failed(e.to_string());
+    write!(out, "write {}? [y/N] ", path.display()).map_err(io)?;
+    out.flush().map_err(io)?;
+    let mut answer = String::new();
+    input.read_line(&mut answer).map_err(io)?;
+    if matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
+        Ok(())
+    } else {
+        Err(Error::Declined)
+    }
 }
 
 /// Plans the change, prints the diff, asks (unless `yes`; refuses
