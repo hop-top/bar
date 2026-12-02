@@ -33,6 +33,9 @@ pub fn render() {
         let _ = so.flush();
     }
     // after the output: publish the state dir for the bar:// handler and the tray
+    if s.harness == hop_bar::harness::HarnessId::Codex {
+        return;
+    }
     if let Some(d) = click::pointer::default_dir() {
         click::pointer::sync(cache.state_dir(), &d, std::time::SystemTime::now());
     }

@@ -5,6 +5,13 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 pub const STATE: &str = "com.openai/codex-statusline-state";
+/// Private cache for this thread. Never interpret a thread id as a path.
+pub fn state_dir(thread_id: &str) -> PathBuf {
+    crate::click::state_dir()
+        .join("codex")
+        .join(crate::cache::hash_hex(thread_id))
+}
+
 pub struct CodexHarness;
 pub static CODEX: CodexHarness = CodexHarness;
 

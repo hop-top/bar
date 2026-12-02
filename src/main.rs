@@ -27,6 +27,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum SubCmd {
+    /// Serve the Codex MCP status line over stdio.
+    Codex,
     /// Print the status line.
     Render,
     /// Print the subagent rows (Claude Code's subagentStatusLine command).
@@ -170,6 +172,7 @@ fn main() {
     }
     let matches = cli_out::matches(cli_cmd);
     match matches.subcommand() {
+        Some(("codex", _)) => cmd::codex::serve(),
         Some(("render", _)) => render(),
         Some(("subagent", _)) => subagent(),
         Some(("check", m)) => cmd::check::run(m),

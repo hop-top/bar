@@ -5,6 +5,7 @@ pub mod budget;
 pub mod cache;
 pub mod check;
 pub mod click;
+pub mod codex_ui;
 pub mod color;
 pub mod compact;
 pub mod conf;
