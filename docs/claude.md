@@ -1,4 +1,6 @@
-# Claude Code plugin
+# Claude Code
+
+## Guided setup with the plugin
 
 A Claude Code plugin that walks through setting up bar.
 
