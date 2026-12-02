@@ -60,8 +60,8 @@ fn source(ctx: &Ctx) -> Option<(String, crate::plugin::Usage)> {
 }
 
 /// Key, window, period in seconds and, for a window a plugin supplied, the
-/// plugin, for the `type` option. The status line's `rate_limits` come
-/// first; a window it lacks falls back to the usage source.
+/// plugin, for the `type` option. The status line's own windows come first;
+/// a window it lacks falls back to the usage source.
 fn pick(ctx: &Ctx, ty: &str) -> Option<(&'static str, Window, i64, Option<String>)> {
     let (key, own, period) = match ty {
         "5h" | "h" => ("5h", ctx.session.five_hour.as_ref(), 5 * 3600),
@@ -70,6 +70,15 @@ fn pick(ctx: &Ctx, ty: &str) -> Option<(&'static str, Window, i64, Option<String
     };
     if let Some(w) = own {
         return Some((key, w.clone(), period, None));
+    }
+    if let Some((w, p)) = ctx
+        .session
+        .usage_windows
+        .iter()
+        .filter(|u| u.key == key)
+        .find_map(|u| Some((u.resolve(ctx.now)?, u.period)))
+    {
+        return Some((key, w, p, None));
     }
     let (name, usage) = source(ctx)?;
     let w = match key {

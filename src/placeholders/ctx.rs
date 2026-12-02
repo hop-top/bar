@@ -26,11 +26,12 @@ impl Placeholder for CtxUsed {
     fn render_labeled(&self, ctx: &Ctx, opts: &Options, label: bool) -> Option<String> {
         let state = click::state_dir();
         let stats = || transcript::load(ctx.cache?, &ctx.session.transcript_path);
+        let host_settings = || ctx.session.adapter().compact_settings();
         let src = Sources {
             state: &state,
             stats: &stats,
             env: &|k| std::env::var(k).ok(),
-            settings: &user_settings,
+            settings: &host_settings,
         };
         render_parts(ctx, opts, &src, label, || Term::current().clone())
     }
@@ -45,12 +46,8 @@ pub struct Sources<'a> {
     pub stats: &'a dyn Fn() -> Option<Stats>,
     /// An environment variable of the Claude Code process.
     pub env: &'a dyn Fn(&str) -> Option<String>,
-    /// Claude Code's user settings file, parsed.
+    /// Host CLI's user settings file, parsed.
     pub settings: &'a dyn Fn() -> Option<Value>,
-}
-
-fn user_settings() -> Option<Value> {
-    crate::settings::user().cloned()
 }
 
 /// `state` holds the handler marker; `term` is probed only for a link.

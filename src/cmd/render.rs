@@ -15,15 +15,16 @@ pub fn render() {
     let s = session::parse(&String::from_utf8_lossy(&buf));
     let columns = std::env::var("COLUMNS")
         .ok()
-        .and_then(|c| c.trim().parse().ok());
+        .and_then(|c| c.trim().parse().ok())
+        .or(s.terminal_width);
     let cache = Cache::new(&click::state_dir());
     let runner = CachedRunner::new(cache.clone());
-    // the session's directory picks the project config; Claude Code runs
+    // the session's directory picks the project config; the host CLI runs
     // the status line command there too
     let dir = Some(std::path::PathBuf::from(&s.cwd))
         .filter(|d| d.is_absolute())
         .or_else(cwd);
-    let load = conf::load(dir.as_deref());
+    let load = conf::load_for(s.adapter().config_files(), dir.as_deref());
     let out = hop_bar::render::run(&s, load, columns, &runner, Some(&cache));
     if !out.is_empty() {
         // a closed pipe must not panic; render always exits 0

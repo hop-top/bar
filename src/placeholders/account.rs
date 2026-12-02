@@ -78,7 +78,13 @@ pub struct Resolved {
 }
 
 fn signed_in(ctx: &Ctx) -> Option<String> {
-    ctx.memo.email.get_or_init(email).clone()
+    if !ctx.session.email.is_empty() {
+        return Some(ctx.session.email.clone());
+    }
+    ctx.memo
+        .email
+        .get_or_init(|| ctx.session.adapter().fallback_email())
+        .clone()
 }
 
 /// `None` when bar knows no account (an API key, or nothing signed in).
@@ -119,7 +125,7 @@ pub fn resolve(ctx: &Ctx) -> Option<Resolved> {
 impl Placeholder for Account {
     fn render(&self, ctx: &Ctx, _opts: &Options) -> Option<String> {
         let Some(a) = resolve(ctx) else {
-            let key = std::env::var("ANTHROPIC_API_KEY")
+            let key = std::env::var(ctx.session.adapter().api_key_env())
                 .ok()
                 .filter(|k| !k.is_empty());
             return key.map(|_| bold(&fg(neutral(), "api-key")));

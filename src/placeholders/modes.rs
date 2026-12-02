@@ -57,11 +57,16 @@ fn flags(on: [bool; 3], opts: &Options) -> Vec<&'static str> {
         .collect()
 }
 
-/// Flags on in the `user` settings and the settings files of `project`.
-pub fn render_with(user: Option<&Value>, project: &Path, opts: &Options) -> Option<String> {
+/// `[voice, sandbox, remote]` from Claude Code's user and project settings.
+pub(crate) fn claude_states(user: Option<&Value>, project: &Path) -> [bool; 3] {
     let shared = settings::read(&project.join(".claude/settings.json"));
     let local = settings::read(&project.join(".claude/settings.local.json"));
-    let f = flags(states(&[user, shared.as_ref(), local.as_ref()]), opts);
+    states(&[user, shared.as_ref(), local.as_ref()])
+}
+
+/// Flags on in the `user` settings and the settings files of `project`.
+pub fn render_with(user: Option<&Value>, project: &Path, opts: &Options) -> Option<String> {
+    let f = flags(claude_states(user, project), opts);
     (!f.is_empty()).then(|| dim(&f.join(" ")))
 }
 
@@ -73,7 +78,8 @@ impl Placeholder for Modes {
         } else {
             work_dir(ctx)
         };
-        render_with(settings::user(), &project, opts)
+        let f = flags(ctx.session.adapter().modes(ctx.session, &project), opts);
+        (!f.is_empty()).then(|| dim(&f.join(" ")))
     }
 }
 
