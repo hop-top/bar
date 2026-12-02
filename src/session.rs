@@ -108,6 +108,9 @@ pub struct Session {
     pub context_tokens: Option<u64>,
     /// `context_window.current_usage`; `None` while it is `null`.
     pub context_usage: Option<CtxUsage>,
+    /// Cumulative thread usage, when reported by the host.
+    pub total_input_tokens: Option<u64>,
+    pub total_output_tokens: Option<u64>,
     pub five_hour: Option<Window>,
     pub seven_day: Option<Window>,
     pub spend_limit: Option<SpendLimit>,
