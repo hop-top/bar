@@ -86,6 +86,29 @@ pub fn emit(m: &ArgMatches, cmd: &str, changes: Vec<Value>, extra: Value, pre: &
     cli_out::emit(&to_stdout, cmd, &text, &v);
 }
 
+/// A plan a routine wrote as text to `buf`, a `write <path>[: ...]` line
+/// per file it would write. In text the lines are the plan; with a data
+/// format they go to stderr and stdout carries the plan document, the
+/// lines kept as `plan`.
+pub fn script(m: &ArgMatches, cmd: &str, buf: &[u8]) {
+    cli_out::show(m, buf);
+    if !cli_out::data(m) {
+        return;
+    }
+    let lines = cli_out::lines(buf);
+    let changes = lines
+        .iter()
+        .filter_map(|l| l.strip_prefix("write "))
+        .map(|l| {
+            let path = l
+                .split_once(": ")
+                .map_or_else(|| l.trim_end_matches(':'), |p| p.0);
+            write(Path::new(path))
+        })
+        .collect();
+    emit(m, cmd, changes, json!({"plan": lines}), "");
+}
+
 /// `bar install --dry-run`: the settings change and the diff; refusals
 /// as without `--dry-run`, and no consent asked.
 pub fn install(m: &ArgMatches, env: &hop_bar::install::Env, o: &hop_bar::install::Opts) {

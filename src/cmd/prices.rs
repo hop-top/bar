@@ -1,4 +1,5 @@
 use clap::{ArgMatches, Subcommand};
+use hop_top_kit::output::CliError;
 use serde_json::json;
 
 use crate::{cli_out, dry_run};
@@ -25,11 +26,19 @@ pub fn run(m: &ArgMatches) {
             let extra = json!({"source": hop_bar::prices::update::URL});
             return dry_run::emit(u, "prices update", vec![dry_run::write(&target)], extra, "");
         }
+        cli_out::check_format(u, "prices update");
         match hop_bar::prices::update::run(out) {
-            Ok((path, n)) => println!("{n} models written to {}", path.display()),
+            Ok((path, n)) => {
+                let text = format!("{n} models written to {}\n", path.display());
+                let data =
+                    json!({"path": path.display().to_string(), "models": n, "written": true});
+                cli_out::emit(u, "prices update", &text, &data);
+            }
             Err(e) => {
-                eprintln!("bar prices update: {e}");
-                std::process::exit(2);
+                // exit 2 on failure, as documented
+                let mut err = CliError::generic(e);
+                err.exit_code = 2;
+                cli_out::fail(u, "prices update", err);
             }
         }
     }

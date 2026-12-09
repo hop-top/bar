@@ -1,6 +1,9 @@
 use clap::{ArgMatches, Subcommand};
 use hop_bar::{click, conf, plugin};
-use hop_top_kit::output::EXIT_USAGE;
+use hop_top_kit::output::{CliError, EXIT_USAGE};
+use serde_json::json;
+
+use crate::{cli_out, dry_run};
 
 #[derive(Subcommand)]
 pub enum ClickCmd {
@@ -49,34 +52,33 @@ fn click_action(url: &str) -> Result<(), String> {
 pub fn run(m: &ArgMatches) {
     match m.subcommand() {
         Some(("install", i)) => {
-            let cfg = click::InstallCfg::from_env().unwrap_or_else(|e| {
-                eprintln!("bar click install: {e}");
-                std::process::exit(EXIT_USAGE);
-            });
+            cli_out::check_format(i, "click install");
+            let cfg = click::InstallCfg::from_env()
+                .unwrap_or_else(|e| cli_out::fail(i, "click install", CliError::usage(e)));
             let macos = cfg!(target_os = "macos");
             if !i.get_flag("hooks_only") && macos && !cfg.app.is_absolute() {
-                eprintln!("bar click install: HOME (or BAR_APP_DIR) must be an absolute path");
-                std::process::exit(EXIT_USAGE);
+                let msg = "HOME (or BAR_APP_DIR) must be an absolute path";
+                cli_out::fail(i, "click install", CliError::usage(msg));
             }
+            let dry = i.get_flag("dry_run");
+            let mut buf = Vec::new();
             let r = if i.get_flag("hooks_only") {
-                click::run_hooks_only(&cfg, i.get_flag("dry_run"), &mut std::io::stdout())
-                    .map_err(click::InstallError::Failed)
+                click::run_hooks_only(&cfg, dry, &mut buf).map_err(click::InstallError::Failed)
             } else {
-                click::run_install(
-                    &cfg,
-                    macos,
-                    i.get_flag("dry_run"),
-                    &mut click::exec,
-                    &mut std::io::stdout(),
-                )
+                click::run_install(&cfg, macos, dry, &mut click::exec, &mut buf)
             };
-            if let Err(e) = r {
-                eprintln!("bar click install: {e}");
-                std::process::exit(if matches!(e, click::InstallError::Unsupported) {
-                    EXIT_USAGE
-                } else {
-                    1
-                });
+            match r {
+                Ok(()) if dry => dry_run::script(i, "click install", &buf),
+                Ok(()) => cli_out::report(i, "click install", &buf, json!({"dry_run": false})),
+                Err(e) => {
+                    cli_out::show(i, &buf);
+                    let err = if matches!(e, click::InstallError::Unsupported) {
+                        CliError::usage(e.to_string())
+                    } else {
+                        CliError::generic(e.to_string())
+                    };
+                    cli_out::fail(i, "click install", err);
+                }
             }
         }
         Some(("run", r)) => {
