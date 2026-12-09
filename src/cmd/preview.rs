@@ -1,11 +1,12 @@
-use std::io::Write;
-
 use clap::ArgMatches;
 use hop_bar::conf;
+use serde_json::json;
 
 use super::cwd;
+use crate::cli_out;
 
 pub fn run(m: &ArgMatches) {
+    cli_out::check_format(m, "preview");
     let state = m.get_one::<String>("state").map_or("early", String::as_str);
     let columns = std::env::var("COLUMNS")
         .ok()
@@ -20,7 +21,6 @@ pub fn run(m: &ArgMatches) {
             Err(e) => conf::LoadResult::Invalid(e),
         }
     };
-    let mut so = std::io::stdout().lock();
     let draw = |state: &str, load: conf::LoadResult| {
         if m.get_flag("subagent") {
             hop_bar::preview::subagent(load, columns, now)
@@ -28,19 +28,28 @@ pub fn run(m: &ArgMatches) {
             hop_bar::preview::render(state, load, columns, now)
         }
     };
+    // (preset, line, header) per rendering: bare `--preset` draws every
+    // preset, each under a muted header
+    let mut shown: Vec<(Option<&str>, String, String)> = Vec::new();
     match m.get_one::<String>("preset") {
-        Some(p) => {
-            let _ = writeln!(so, "{}", draw(state, preset(p)));
-        }
-        // bare `--preset`: every preset, each under a muted header
+        Some(p) => shown.push((Some(p.as_str()), draw(state, preset(p)), String::new())),
         None if m.value_source("preset").is_some() => {
             for p in hop_bar::presets::NAMES {
-                let out = draw(state, preset(p));
-                let _ = writeln!(so, "{}\n{out}", hop_bar::style::dim(&format!("── {p} ──")));
+                let header = format!("{}\n", hop_bar::style::dim(&format!("── {p} ──")));
+                shown.push((Some(p), draw(state, preset(p)), header));
             }
         }
-        None => {
-            let _ = writeln!(so, "{}", draw(state, conf::load(cwd().as_deref())));
-        }
+        None => shown.push((
+            None,
+            draw(state, conf::load(cwd().as_deref())),
+            String::new(),
+        )),
     }
+    let text: String = shown.iter().map(|(_, l, h)| format!("{h}{l}\n")).collect();
+    let previews: Vec<_> = shown
+        .iter()
+        .map(|(p, l, _)| json!({"preset": p, "line": l}))
+        .collect();
+    let data = json!({"state": state, "subagent": m.get_flag("subagent"), "previews": previews});
+    cli_out::emit(m, "preview", &text, &data);
 }

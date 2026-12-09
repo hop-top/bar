@@ -144,7 +144,7 @@ running    yes (pid 4242)
 menu       written 12 s ago
 ```
 
-`--json` prints the same as one object: `installed`, `state_dir`, `autostart` (a path or `null`), `running`, `pid`, `snapshot_age` (seconds or `null`) and `note` (the `note` line, or `null`).
+`--json`, or `--format json` or `yaml`, prints the same as one object: `installed`, `state_dir`, `autostart` (a path or `null`), `running`, `pid`, `snapshot_age` (seconds or `null`) and `note` (the `note` line, or `null`).
 
 ### Uninstall
 
@@ -173,7 +173,7 @@ The tray passes its children only the variables that move a directory `bar` read
 
 ## State
 
-`bar tray state` builds what the tray shows and writes it to `tray-menu.json` in the state directory (mode 0600, replaced atomically); `--json` prints the same object. It reads the toggle files, `action-status` and the session markers, then runs `bar-<plugin> --menu` for every plugin with a `tray` line, all at once, each within 3 s. A plugin that is not on `PATH`, does not declare the `menu` capability or gives no menu gets one disabled row saying so. Items whose action the plugin does not declare are dropped; an item whose action has no `tray` line is shown disabled, with the line that would enable it. The render cache is never touched.
+`bar tray state` builds what the tray shows and writes it to `tray-menu.json` in the state directory (mode 0600, replaced atomically); `--json`, or `--format json` or `yaml`, prints the same object. It reads the toggle files, `action-status` and the session markers, then runs `bar-<plugin> --menu` for every plugin with a `tray` line, all at once, each within 3 s. A plugin that is not on `PATH`, does not declare the `menu` capability or gives no menu gets one disabled row saying so. Items whose action the plugin does not declare are dropped; an item whose action has no `tray` line is shown disabled, with the line that would enable it. The render cache is never touched.
 
 ```json
 {"version": 1, "generation": "7c1f0a9e…", "at": 1762800000, "poll": 30,

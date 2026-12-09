@@ -61,6 +61,38 @@ pub fn emit(m: &ArgMatches, cmd: &str, text: &str, value: &Value) {
     }
 }
 
+/// Text a library routine wrote for a person, split into lines.
+pub fn lines(buf: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(buf)
+        .lines()
+        .map(String::from)
+        .collect()
+}
+
+/// Shows `buf`, the text a routine wrote for a person, where `human`
+/// says: stdout, or stderr when stdout carries data.
+pub fn show(m: &ArgMatches, buf: &[u8]) {
+    let mut out = human(m);
+    let _ = out.write_all(buf);
+    let _ = out.flush();
+}
+
+/// Reports a command that wrote its progress to `buf`: the text under
+/// the default format; otherwise the text to stderr and one document on
+/// stdout, `{"command", "messages"}` plus the fields of `extra` (an
+/// object).
+pub fn report(m: &ArgMatches, cmd: &str, buf: &[u8], extra: Value) {
+    show(m, buf);
+    if !data(m) {
+        return;
+    }
+    let mut v = serde_json::json!({"command": cmd, "messages": lines(buf)});
+    if let (Some(o), Value::Object(extra)) = (v.as_object_mut(), extra) {
+        o.extend(extra);
+    }
+    emit(m, cmd, "", &v);
+}
+
 /// Reports `err` per `--format` and exits with its code.
 pub fn fail(m: &ArgMatches, cmd: &str, err: CliError) -> ! {
     fail_as(format(m), cmd, err)

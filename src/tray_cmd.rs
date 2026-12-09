@@ -6,8 +6,10 @@ use clap::{ArgMatches, Subcommand};
 use hop_bar::tray::install::{InstallCfg, InstallError, InstallOpts};
 use hop_bar::tray::process::{self, Layout};
 use hop_bar::{click, conf, tray};
-use hop_top_kit::output::EXIT_USAGE;
-use std::io::Write;
+use hop_top_kit::output::CliError;
+use serde_json::json;
+
+use crate::{cli_out, dry_run};
 
 #[derive(Subcommand)]
 pub enum TrayCmd {
@@ -74,84 +76,96 @@ pub enum TrayCmd {
 
 pub fn run(m: &ArgMatches) {
     match m.subcommand() {
-        Some(("state", s)) => state(s.get_flag("json")),
-        Some(("run", r)) => run_item(&tray::run::Pick {
-            id: r.get_one::<String>("id").map_or("", String::as_str),
-            generation: r.get_one::<String>("generation").map(String::as_str),
-            confirmed: r.get_flag("confirmed"),
-        }),
-        Some(("install", i)) => install(&InstallOpts {
-            dry_run: i.get_flag("dry_run"),
-            autostart: !i.get_flag("no_autostart"),
-            hooks: !i.get_flag("no_hooks"),
-            systemd: i.get_flag("systemd"),
-            force: i.get_flag("force"),
-        }),
-        Some(("uninstall", u)) => uninstall(u.get_flag("keep_hooks")),
-        Some(("start", _)) => start(),
-        Some(("stop", _)) => {
-            let r = process::stop(
-                &Layout::from_env(),
-                &mut process::System,
-                &mut std::io::stdout(),
-            );
-            fail("stop", r.map(drop));
+        Some(("state", s)) => state(s),
+        Some(("run", r)) => run_item(
+            r,
+            &tray::run::Pick {
+                id: r.get_one::<String>("id").map_or("", String::as_str),
+                generation: r.get_one::<String>("generation").map(String::as_str),
+                confirmed: r.get_flag("confirmed"),
+            },
+        ),
+        Some(("install", i)) => install(
+            i,
+            &InstallOpts {
+                dry_run: i.get_flag("dry_run"),
+                autostart: !i.get_flag("no_autostart"),
+                hooks: !i.get_flag("no_hooks"),
+                systemd: i.get_flag("systemd"),
+                force: i.get_flag("force"),
+            },
+        ),
+        Some(("uninstall", u)) => uninstall(u, u.get_flag("keep_hooks")),
+        Some(("start", s)) => start(s),
+        Some(("stop", s)) => {
+            cli_out::check_format(s, "tray stop");
+            let mut buf = Vec::new();
+            let r = process::stop(&Layout::from_env(), &mut process::System, &mut buf);
+            finish(s, "stop", &buf, r.map(drop));
         }
-        Some(("status", s)) => status(s.get_flag("json")),
+        Some(("status", s)) => status(s),
         _ => {}
     }
 }
 
-fn fail(cmd: &str, r: Result<(), String>) {
-    if let Err(e) = r {
-        eprintln!("bar tray {cmd}: {e}");
-        std::process::exit(1);
+/// Reports a write verb that wrote its progress to `buf`: the result,
+/// or the error with exit 1.
+fn finish(m: &ArgMatches, cmd: &str, buf: &[u8], r: Result<(), String>) {
+    let name = format!("tray {cmd}");
+    match r {
+        Ok(()) => cli_out::report(m, &name, buf, json!({})),
+        Err(e) => {
+            cli_out::show(m, buf);
+            cli_out::fail(m, &name, CliError::generic(e));
+        }
     }
 }
 
-fn install(o: &InstallOpts) {
-    let cfg = InstallCfg::from_env().unwrap_or_else(|e| {
-        eprintln!("bar tray install: {e}");
-        std::process::exit(EXIT_USAGE);
-    });
-    let config = config("install");
+fn install(m: &ArgMatches, o: &InstallOpts) {
+    cli_out::check_format(m, "tray install");
+    let cfg = InstallCfg::from_env()
+        .unwrap_or_else(|e| cli_out::fail(m, "tray install", CliError::usage(e)));
+    let config = config(m, "install");
     let macos = cfg!(target_os = "macos");
-    let r = tray::install::install(
-        &cfg,
-        o,
-        macos,
-        &config,
-        &mut process::System,
-        &mut std::io::stdout(),
-    );
-    if let Err(e) = r {
-        eprintln!("bar tray install: {e}");
-        std::process::exit(if e == InstallError::Unsupported {
-            EXIT_USAGE
-        } else {
-            1
-        });
+    let mut buf = Vec::new();
+    let r = tray::install::install(&cfg, o, macos, &config, &mut process::System, &mut buf);
+    match r {
+        Ok(()) if o.dry_run => dry_run::script(m, "tray install", &buf),
+        Ok(()) => cli_out::report(m, "tray install", &buf, json!({"dry_run": false})),
+        Err(e) => {
+            cli_out::show(m, &buf);
+            let err = if e == InstallError::Unsupported {
+                CliError::usage(e.to_string())
+            } else {
+                CliError::generic(e.to_string())
+            };
+            cli_out::fail(m, "tray install", err);
+        }
     }
 }
 
-fn uninstall(keep_hooks: bool) {
+fn uninstall(m: &ArgMatches, keep_hooks: bool) {
+    cli_out::check_format(m, "tray uninstall");
     let Some(claude) = click::claude_dir() else {
-        eprintln!("bar tray uninstall: HOME must be an absolute path (or CLAUDE_CONFIG_DIR, when set, must be absolute)");
-        std::process::exit(EXIT_USAGE);
+        let msg =
+            "HOME must be an absolute path (or CLAUDE_CONFIG_DIR, when set, must be absolute)";
+        cli_out::fail(m, "tray uninstall", CliError::usage(msg));
     };
+    let mut buf = Vec::new();
     let r = tray::install::uninstall(
         &Layout::from_env(),
         &claude.join("settings.json"),
         keep_hooks,
         &mut process::System,
-        &mut std::io::stdout(),
+        &mut buf,
     );
-    fail("uninstall", r);
+    finish(m, "uninstall", &buf, r);
 }
 
 /// The command line install recorded, else this `bar` and the
 /// `bar-tray` beside it.
-fn start() {
+fn start(m: &ArgMatches) {
+    cli_out::check_format(m, "tray start");
     let l = Layout::from_env();
     let argv = tray::install::recorded_argv(&l.state_dir).or_else(|| {
         InstallCfg::from_env()
@@ -160,68 +174,65 @@ fn start() {
             .map(|c| c.argv())
     });
     let Some(argv) = argv else {
-        eprintln!("bar tray start: no bar-tray beside bar; run bar tray install");
-        std::process::exit(1);
+        let err = CliError::generic("no bar-tray beside bar; run bar tray install");
+        cli_out::fail(m, "tray start", err);
     };
-    fail(
-        "start",
-        process::start(&l, &argv, &mut process::System, &mut std::io::stdout()),
-    );
+    let mut buf = Vec::new();
+    let r = process::start(&l, &argv, &mut process::System, &mut buf);
+    finish(m, "start", &buf, r);
 }
 
-fn status(json: bool) {
+/// `--json` is the data format of the command before `--format`; both
+/// give the same document.
+fn status(m: &ArgMatches) {
+    cli_out::check_format(m, "tray status");
     let st = process::status(&Layout::from_env(), std::time::SystemTime::now());
-    let mut so = std::io::stdout().lock();
-    if json {
-        let _ = writeln!(so, "{}", st.to_json());
+    let text = if m.get_flag("json") {
+        format!("{}\n", st.to_json())
     } else {
-        for l in st.lines() {
-            let _ = writeln!(so, "{l}");
-        }
-    }
+        st.lines().iter().map(|l| format!("{l}\n")).collect()
+    };
+    cli_out::emit(m, "tray status", &text, &st.to_json());
 }
 
 /// The user's config only (a project file never grants a plugin); a
 /// broken one is a usage error.
-fn config(cmd: &str) -> conf::Config {
+fn config(m: &ArgMatches, cmd: &str) -> conf::Config {
     match conf::load(None) {
         conf::LoadResult::Ok(c) => c,
         conf::LoadResult::Missing => conf::Config::default(),
         conf::LoadResult::Invalid(_) => {
-            eprintln!("bar tray {cmd}: config error, run bar check");
-            std::process::exit(EXIT_USAGE);
+            let err = CliError::usage("config error, run bar check");
+            cli_out::fail(m, &format!("tray {cmd}"), err)
         }
     }
 }
 
 /// Plugins from `PATH`, the dir of `bar` and the usual install dirs;
 /// the state dir the click handler uses.
-fn state(json: bool) {
-    let config = config("state");
+fn state(m: &ArgMatches) {
+    cli_out::check_format(m, "tray state");
+    let config = config(m, "state");
     let dirs = tray::handler_plugin_dirs(std::env::var_os("PATH").as_deref());
     let state = click::handler_state_dir();
     match tray::state::run(&state, &config, &dirs) {
         Ok(v) => {
-            let mut so = std::io::stdout().lock();
-            let line = if json {
+            let text = if m.get_flag("json") {
                 v.to_string()
             } else {
                 tray::state::summary(&v, &state)
             };
-            let _ = writeln!(so, "{line}");
+            cli_out::emit(m, "tray state", &format!("{text}\n"), &v);
         }
-        Err(e) => {
-            eprintln!("bar tray state: {e}");
-            std::process::exit(1);
-        }
+        Err(e) => cli_out::fail(m, "tray state", CliError::generic(e)),
     }
 }
 
 /// Exit 1 with one short line on stderr when nothing ran or the plugin
 /// failed (the tray shows it); the action's first line on stdout when it
 /// ran.
-fn run_item(pick: &tray::run::Pick) {
-    let config = config("run");
+fn run_item(m: &ArgMatches, pick: &tray::run::Pick) {
+    let config = config(m, "run");
     let dirs = tray::handler_plugin_dirs(std::env::var_os("PATH").as_deref());
     let state = click::handler_state_dir();
     match tray::run::run(&state, &config, &dirs, pick) {
