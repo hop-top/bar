@@ -68,3 +68,7 @@ predicates = "3"
 [profile.release]
 lto = "fat"
 codegen-units = 1
+
+# Backtraces keep file and line. For a debugger: CARGO_PROFILE_DEV_DEBUG=full
+[profile.dev]
+debug = "line-tables-only"
